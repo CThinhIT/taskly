@@ -66,3 +66,53 @@ jobs:
         uses: rossjrw/pr-preview-action@v1
         with:
           source-dir: build/web
+
+      # Posts the build result + preview URL to Discord. Runs on both success
+      # and failure (skipped when the PR is just being closed). Requires a
+      # DISCORD_WEBHOOK repo secret; if it's missing the step is a no-op.
+      - name: Notify Discord
+        if: always() && github.event.action != 'closed'
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          JOB_STATUS: ${{ job.status }}
+          PR_NUMBER: ${{ github.event.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then
+            echo "DISCORD_WEBHOOK secret not set — skipping Discord notification."
+            exit 0
+          fi
+          PREVIEW_URL="https://cthinhit.github.io/taskly/pr-preview/pr-${PR_NUMBER}/"
+          if [ "$JOB_STATUS" = "success" ]; then
+            COLOR=3066993   # green
+            TITLE="✅ Web preview ready — PR #${PR_NUMBER}"
+            EMBED_URL="$PREVIEW_URL"
+            DESC="[Open preview →](${PREVIEW_URL})"
+          else
+            COLOR=15158332  # red
+            TITLE="❌ Web preview failed — PR #${PR_NUMBER}"
+            EMBED_URL="$RUN_URL"
+            DESC="Build did not succeed."
+          fi
+          payload=$(jq -n \
+            --arg title "$TITLE" \
+            --arg desc "$DESC" \
+            --arg url "$EMBED_URL" \
+            --argjson color "$COLOR" \
+            --arg prtitle "${PR_TITLE:-untitled}" \
+            --arg author "$PR_AUTHOR" \
+            --arg run "$RUN_URL" \
+            '{embeds: [{
+               title: $title,
+               description: $desc,
+               url: $url,
+               color: $color,
+               fields: [
+                 {name: "Pull request", value: $prtitle, inline: false},
+                 {name: "Author", value: $author, inline: true},
+                 {name: "Logs", value: "[View run](\($run))", inline: true}
+               ]
+             }]}')
+          curl -sf -H "Content-Type: application/json" -d "$payload" "$DISCORD_WEBHOOK"
