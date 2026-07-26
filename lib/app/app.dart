@@ -24,6 +24,7 @@ import '../features/settings/data/datasources/profile_local_datasource.dart';
 import '../features/settings/data/repositories/profile_repository_impl.dart';
 import '../features/settings/domain/usecases/get_profile.dart';
 import '../features/settings/presentation/bloc/profile_bloc.dart';
+import '../features/settings/presentation/bloc/theme_bloc.dart';
 import '../features/tasks/data/datasources/task_local_datasource.dart';
 import '../features/tasks/data/repositories/task_repository_impl.dart';
 import '../features/tasks/domain/usecases/add_task.dart';
@@ -55,6 +56,7 @@ class TaskerApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider(create: (_) => ThemeBloc()),
         BlocProvider(
           create: (_) => AuthBloc(
             loginUser: LoginUser(_authRepository),
@@ -88,20 +90,24 @@ class TaskerApp extends StatelessWidget {
                 ..add(const ProfileRequested()),
         ),
       ],
-      child: MaterialApp(
-        title: 'Taskly',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: ThemeMode.system,
-        home: BlocBuilder<AuthBloc, AuthState>(
-          builder: (context, state) {
-            if (state.status == AuthStatus.authenticated) {
-              return const AppShell();
-            }
-            return AuthFlow(onAuthenticated: () {});
-          },
-        ),
+      child: BlocBuilder<ThemeBloc, ThemeState>(
+        builder: (context, themeState) {
+          return MaterialApp(
+            title: 'Taskly',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: themeState.mode,
+            home: BlocBuilder<AuthBloc, AuthState>(
+              builder: (context, state) {
+                if (state.status == AuthStatus.authenticated) {
+                  return const AppShell();
+                }
+                return AuthFlow(onAuthenticated: () {});
+              },
+            ),
+          );
+        },
       ),
     );
   }
