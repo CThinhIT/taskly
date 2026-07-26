@@ -1,13 +1,13 @@
-name: PR web preview (develop)
+name: PR web preview
 
-# On every pull request targeting `develop`, build the Flutter web bundle and
-# publish it to a per-PR folder on GitHub Pages, then comment the preview URL on
-# the PR so it can be reviewed BEFORE merging. The preview is removed when the
-# PR is closed. Production (main) deploys to Cloudflare separately.
+# On every pull request targeting `develop` or `main`, build the Flutter web
+# bundle and publish it to a per-PR folder on GitHub Pages, then comment the
+# preview URL on the PR so it can be tested BEFORE merging. The preview is
+# removed when the PR is closed.
 
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
     types: [opened, reopened, synchronize, closed]
 
 # gh-pages push needs contents:write; commenting the URL needs pull-requests:write.

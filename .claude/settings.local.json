@@ -10,7 +10,8 @@
       "Bash(git add *)",
       "Bash(git commit -m ' *)",
       "Bash(python -c \"import yaml,sys; yaml.safe_load\\(open\\('.github/workflows/deploy-web-preview.yml',encoding='utf-8'\\)\\); print\\('YAML OK'\\)\")",
-      "Bash(python3 -c \"import yaml,sys; yaml.safe_load\\(open\\('.github/workflows/deploy-web-preview.yml',encoding='utf-8'\\)\\); print\\('YAML OK'\\)\")"
+      "Bash(python3 -c \"import yaml,sys; yaml.safe_load\\(open\\('.github/workflows/deploy-web-preview.yml',encoding='utf-8'\\)\\); print\\('YAML OK'\\)\")",
+      "Bash(git ls-tree *)"
     ]
   }
 }
