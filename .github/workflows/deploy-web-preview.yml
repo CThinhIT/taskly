@@ -87,14 +87,14 @@ jobs:
           PREVIEW_URL="https://cthinhit.github.io/taskly/pr-preview/pr-${PR_NUMBER}/"
           if [ "$JOB_STATUS" = "success" ]; then
             COLOR=3066993   # green
-            TITLE="✅ Web preview ready — PR #${PR_NUMBER}"
+            TITLE="✅ Bản web preview đã sẵn sàng — PR #${PR_NUMBER}"
             EMBED_URL="$PREVIEW_URL"
-            DESC="[Open preview →](${PREVIEW_URL})"
+            DESC="🔗 [Bấm vào đây để xem bản preview →](${PREVIEW_URL})"
           else
             COLOR=15158332  # red
-            TITLE="❌ Web preview failed — PR #${PR_NUMBER}"
+            TITLE="❌ Build preview thất bại — PR #${PR_NUMBER}"
             EMBED_URL="$RUN_URL"
-            DESC="Build did not succeed."
+            DESC="⚠️ Build chưa thành công, bạn kiểm tra log giúp nhé."
           fi
           payload=$(jq -n \
             --arg title "$TITLE" \
@@ -110,9 +110,9 @@ jobs:
                url: $url,
                color: $color,
                fields: [
-                 {name: "Pull request", value: $prtitle, inline: false},
-                 {name: "Author", value: $author, inline: true},
-                 {name: "Logs", value: "[View run](\($run))", inline: true}
+                 {name: "📌 Pull request", value: $prtitle, inline: false},
+                 {name: "👤 Người tạo", value: $author, inline: true},
+                 {name: "📋 Log", value: "[Xem chi tiết](\($run))", inline: true}
                ]
              }]}')
           curl -sf -H "Content-Type: application/json" -d "$payload" "$DISCORD_WEBHOOK"
