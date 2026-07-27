@@ -1,0 +1,76 @@
+name: Discord merge
+
+# Triggered by the Cloudflare Worker relay via repository_dispatch when someone
+# runs the Discord `/merge` slash command. Mints a GitHub App token, checks the
+# caller is allow-listed, merges the PR, and reports the result back to Discord.
+
+on:
+  repository_dispatch:
+    types: [discord-merge]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: discord-merge-${{ github.event.client_payload.pr }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge PR from Discord
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+
+      - name: Authorize, merge and notify
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.client_payload.pr }}
+          METHOD: ${{ github.event.client_payload.method }}
+          DISCORD_USER: ${{ github.event.client_payload.discord_username }}
+          DISCORD_USER_ID: ${{ github.event.client_payload.discord_user_id }}
+          # Comma-separated Discord user IDs allowed to merge. Empty = allow all
+          # (the slash command is already restricted by Discord permissions).
+          ALLOWLIST: ${{ vars.DISCORD_MERGE_ALLOWLIST }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          set -uo pipefail
+          METHOD="${METHOD:-squash}"
+
+          notify() { # $1=color $2=title $3=desc
+            [ -z "${DISCORD_WEBHOOK:-}" ] && return 0
+            payload=$(jq -n --arg t "$2" --arg d "$3" --argjson c "$1" \
+              '{embeds:[{title:$t, description:$d, color:$c}]}')
+            curl -sf -H "Content-Type: application/json" -d "$payload" "$DISCORD_WEBHOOK" || true
+          }
+
+          # --- Authorization -------------------------------------------------
+          if [ -n "${ALLOWLIST:-}" ]; then
+            case ",${ALLOWLIST}," in
+              *",${DISCORD_USER_ID},"*) : ;;
+              *)
+                notify 15158332 "⛔ Merge bị từ chối — PR #${PR}" \
+                  "@${DISCORD_USER} không nằm trong danh sách được phép merge."
+                echo "User ${DISCORD_USER_ID} not allow-listed."; exit 1 ;;
+            esac
+          fi
+
+          # --- Merge ---------------------------------------------------------
+          if out=$(gh api -X PUT "repos/${REPO}/pulls/${PR}/merge" \
+                    -f merge_method="${METHOD}" 2>&1); then
+            sha=$(echo "$out" | jq -r '.sha // "?"')
+            notify 3066993 "✅ Đã merge PR #${PR}" \
+              "Merge bởi @${DISCORD_USER} · method \`${METHOD}\` · commit \`${sha:0:7}\`"
+          else
+            reason=$(echo "$out" | jq -r '.message // .' 2>/dev/null || echo "$out")
+            notify 15158332 "❌ Merge thất bại — PR #${PR}" \
+              "@${DISCORD_USER}: ${reason}"
+            echo "Merge failed: $out"; exit 1
+          fi

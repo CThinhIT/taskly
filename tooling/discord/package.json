@@ -1,0 +1,14 @@
+{
+  "name": "taskly-discord-tooling",
+  "private": true,
+  "type": "module",
+  "description": "Discord <-> GitHub relay for the taskly repo (notifications + /merge).",
+  "scripts": {
+    "register": "node register-commands.mjs",
+    "deploy": "wrangler deploy --config worker/wrangler.toml",
+    "dev": "wrangler dev --config worker/wrangler.toml"
+  },
+  "devDependencies": {
+    "wrangler": "^3.78.0"
+  }
+}

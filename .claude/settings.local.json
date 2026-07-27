@@ -11,7 +11,23 @@
       "Bash(git commit -m ' *)",
       "Bash(python -c \"import yaml,sys; yaml.safe_load\\(open\\('.github/workflows/deploy-web-preview.yml',encoding='utf-8'\\)\\); print\\('YAML OK'\\)\")",
       "Bash(python3 -c \"import yaml,sys; yaml.safe_load\\(open\\('.github/workflows/deploy-web-preview.yml',encoding='utf-8'\\)\\); print\\('YAML OK'\\)\")",
-      "Bash(git ls-tree *)"
+      "Bash(git ls-tree *)",
+      "Bash(python -c 'import yaml,sys *)",
+      "Bash(node --check tooling/discord/worker/src/index.js)",
+      "Bash(node --check tooling/discord/register-commands.mjs)",
+      "Bash(node -e \"JSON.parse\\(require\\('fs'\\).readFileSync\\('tooling/discord/package.json','utf8'\\)\\); console.log\\('ok package.json'\\)\")",
+      "Bash(command -v python3)",
+      "Bash(python3 -c \"import yaml\")",
+      "Bash(command -v ruby)",
+      "Bash(command -v docker)",
+      "Bash(npm init *)",
+      "Bash(npm install *)",
+      "Bash(node -e ' *)",
+      "Bash(git symbolic-ref *)",
+      "Bash(git checkout *)",
+      "Bash(git commit *)",
+      "Bash(gh auth *)",
+      "Bash(git push *)"
     ]
   }
 }
