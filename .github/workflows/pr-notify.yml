@@ -1,14 +1,14 @@
 name: PR Discord notifications
 
 # Posts a Discord message when a pull request is opened (or reopened / marked
-# ready) and when a review is requested. One-way GitHub -> Discord via the
-# existing DISCORD_WEBHOOK secret. Build/preview results are handled separately
-# by deploy-web-preview.yml.
+# ready), when a review is requested, and when a PR is merged. One-way
+# GitHub -> Discord via the existing DISCORD_WEBHOOK secret. Build/preview
+# results are handled separately by deploy-web-preview.yml.
 
 on:
   pull_request:
     branches: [develop, main]
-    types: [opened, reopened, ready_for_review, review_requested]
+    types: [opened, reopened, ready_for_review, review_requested, closed]
 
 permissions:
   contents: read
@@ -34,6 +34,8 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.ref }}
           PR_HEAD: ${{ github.event.pull_request.head.ref }}
           REVIEWER: ${{ github.event.requested_reviewer.login }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          MERGED_BY: ${{ github.event.pull_request.merged_by.login }}
         run: |
           set -euo pipefail
           if [ -z "${DISCORD_WEBHOOK:-}" ]; then
@@ -41,9 +43,23 @@ jobs:
             exit 0
           fi
 
-          # A PR marked "ready for review" fires with a draft->ready action too;
-          # only "review_requested" carries a reviewer.
-          if [ "$ACTION" = "review_requested" ]; then
+          REVIEWER_FIELD=""
+          EXTRA_LABEL=""
+          EXTRA_VALUE=""
+
+          if [ "$ACTION" = "closed" ]; then
+            # "closed" fires for both merged and simply-closed PRs; only notify
+            # on an actual merge.
+            if [ "$MERGED" != "true" ]; then
+              echo "PR closed without merge — skipping."
+              exit 0
+            fi
+            COLOR=3066993    # green
+            TITLE="🎉 PR đã merge — #${PR_NUMBER}"
+            DESC="🔗 [Xem pull request →](${PR_URL})"
+            EXTRA_LABEL="🔀 Merge bởi"
+            EXTRA_VALUE="${MERGED_BY:-Chưa rõ}"
+          elif [ "$ACTION" = "review_requested" ]; then
             COLOR=16096779   # amber
             TITLE="👀 Yêu cầu review — PR #${PR_NUMBER}"
             DESC="🔗 [Mở PR để review →](${PR_URL})"
@@ -52,7 +68,6 @@ jobs:
             COLOR=6514417    # indigo (accent)
             TITLE="🆕 PR mới — #${PR_NUMBER}"
             DESC="🔗 [Xem pull request →](${PR_URL})"
-            REVIEWER_FIELD=""
           fi
 
           fields=$(jq -n \
@@ -60,12 +75,15 @@ jobs:
             --arg author "$PR_AUTHOR" \
             --arg branch "${PR_HEAD} → ${PR_BASE}" \
             --arg reviewer "$REVIEWER_FIELD" \
+            --arg extralabel "$EXTRA_LABEL" \
+            --arg extraval "$EXTRA_VALUE" \
             '[
                {name: "📌 Tiêu đề", value: $title, inline: false},
                {name: "👤 Người tạo", value: $author, inline: true},
                {name: "🌿 Nhánh", value: $branch, inline: true}
              ]
-             + (if $reviewer != "" then [{name: "🙋 Reviewer", value: $reviewer, inline: true}] else [] end)')
+             + (if $reviewer != "" then [{name: "🙋 Reviewer", value: $reviewer, inline: true}] else [] end)
+             + (if $extraval != "" then [{name: $extralabel, value: $extraval, inline: true}] else [] end)')
 
           payload=$(jq -n \
             --arg title "$TITLE" \
