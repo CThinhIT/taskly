@@ -1,0 +1,78 @@
+name: PR Discord notifications
+
+# Posts a Discord message when a pull request is opened (or reopened / marked
+# ready) and when a review is requested. One-way GitHub -> Discord via the
+# existing DISCORD_WEBHOOK secret. Build/preview results are handled separately
+# by deploy-web-preview.yml.
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, reopened, ready_for_review, review_requested]
+
+permissions:
+  contents: read
+
+# Avoid overlapping notifications for the same PR event burst.
+concurrency:
+  group: pr-notify-${{ github.event.number }}-${{ github.event.action }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    name: Notify Discord
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Discord notification
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          ACTION: ${{ github.event.action }}
+          PR_NUMBER: ${{ github.event.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+          REVIEWER: ${{ github.event.requested_reviewer.login }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_WEBHOOK:-}" ]; then
+            echo "DISCORD_WEBHOOK secret not set — skipping."
+            exit 0
+          fi
+
+          # A PR marked "ready for review" fires with a draft->ready action too;
+          # only "review_requested" carries a reviewer.
+          if [ "$ACTION" = "review_requested" ]; then
+            COLOR=16096779   # amber
+            TITLE="👀 Yêu cầu review — PR #${PR_NUMBER}"
+            DESC="🔗 [Mở PR để review →](${PR_URL})"
+            REVIEWER_FIELD="${REVIEWER:-Chưa rõ}"
+          else
+            COLOR=6514417    # indigo (accent)
+            TITLE="🆕 PR mới — #${PR_NUMBER}"
+            DESC="🔗 [Xem pull request →](${PR_URL})"
+            REVIEWER_FIELD=""
+          fi
+
+          fields=$(jq -n \
+            --arg title "${PR_TITLE:-untitled}" \
+            --arg author "$PR_AUTHOR" \
+            --arg branch "${PR_HEAD} → ${PR_BASE}" \
+            --arg reviewer "$REVIEWER_FIELD" \
+            '[
+               {name: "📌 Tiêu đề", value: $title, inline: false},
+               {name: "👤 Người tạo", value: $author, inline: true},
+               {name: "🌿 Nhánh", value: $branch, inline: true}
+             ]
+             + (if $reviewer != "" then [{name: "🙋 Reviewer", value: $reviewer, inline: true}] else [] end)')
+
+          payload=$(jq -n \
+            --arg title "$TITLE" \
+            --arg desc "$DESC" \
+            --arg url "$PR_URL" \
+            --argjson color "$COLOR" \
+            --argjson fields "$fields" \
+            '{embeds: [{title: $title, description: $desc, url: $url, color: $color, fields: $fields}]}')
+
+          curl -sf -H "Content-Type: application/json" -d "$payload" "$DISCORD_WEBHOOK"
